@@ -1,0 +1,83 @@
+# Pixel Watch → Pixel phone UWB finder
+
+**UWB Find** shows how far your Pixel phone is from your Pixel Watch, using Ultra-Wideband (UWB) ranging.
+Tap **Find phone** on the watch (or its tile, or double pinch). The phone wakes up in the background,
+even when locked, and the two start measuring the distance between them. On the watch, a Material 3 Expressive
+shape grows to fill the screen as you get closer, with haptic ticks that speed up as you go.
+
+- **Watch:** an animated proximity shape (clover → cookie → full circle "Right here"), green when you're getting closer
+  and coral when you're moving away. Haptic ticks while you close in, and a thud when you arrive.
+- **Phone:** starts from the watch with no taps, including when locked. If the screen is locked, it runs as a quiet
+  background service. If the phone is in use, it opens an animated "looking" screen with a **Found it** button.
+- **Tile:** a static "Find phone" tile that does nothing until you tap it.
+- **Double pinch** (Wear OS 7 one-handed gesture) starts and stops a search.
+- **Colors follow your watch theme.** The watch sends its theme color to the phone, so both screens match.
+- Distance only. A direction arrow was tried and shelved; see [`attic/direction-arrow`](attic/direction-arrow).
+
+## Requirements
+
+| | |
+|---|---|
+| Phone | A Pixel with UWB: 6 Pro, 7 Pro, 8 Pro, 9 Pro / Pro XL / Pro Fold, 10 Pro / Pro XL / Pro Fold, 11 Pro / Pro Fold |
+| Watch | A Pixel Watch with UWB: Pixel Watch 3, 4 or 5 |
+| OS | Android 16+ on the phone and Wear OS 6+ (Android 16 base) on the watch (`android.ranging` API) |
+| Pairing | The watch must be paired with that phone |
+
+Tested on **Pixel Watch 4 + Pixel 8 Pro**. Other combinations should work, but nobody has tried them yet.
+Double pinch needs Wear OS 7. Base Pixel phones, "a" models and Pixel Watch 1/2 have no UWB.
+
+## Build and install
+
+One APK runs on both devices. The watch and phone copies must be signed with the **same key**,
+so install both from the same computer.
+
+1. Install [Android Studio](https://developer.android.com/studio) (it includes the JDK and SDK).
+2. Turn on **Wireless debugging** on the phone and the watch, and pair both with `adb pair`.
+3. Build and install on every connected device:
+
+   ```powershell
+   .\gradlew assembleDebug
+   adb -s <phone> install -r app\build\outputs\apk\debug\app-debug.apk
+   adb -s <watch> install -r app\build\outputs\apk\debug\app-debug.apk
+   ```
+
+   Or run `.\tools\sync.ps1 -NoPush`, which builds the APK and installs it on every connected device.
+
+4. Open **UWB Find** on the phone once and allow **Nearby devices**, **Notifications** and **Display over other apps**.
+   The last one lets the finder open by itself when the phone is in use.
+5. On the watch, open **UWB Find** and tap **Find phone**. You can also add the tile.
+
+## How it works
+
+```
+watch: Find  ──/uwb/start (session ID + key + theme color)──►  phone: WearableListenerService
+                       Wearable Data Layer                       └─ foreground service (connectedDevice)
+                                                                    └─ UWB initiator (android.ranging)
+watch: UWB responder ◄──────────── UWB ranging (channel 9) ──────────────┘
+watch: distance → ProximityView + haptics          /uwb/stop ends it on either side
+```
+
+- A raw UWB session: unicast DS-TWR, channel 9, preamble 10, static STS. Each search uses a fresh random session ID and key.
+- The phone is the controller/initiator and the watch is the controlee/responder.
+- No Compose and no UI libraries: every screen is a custom-drawn `View` with spring physics.
+
+| File | What it does |
+|---|---|
+| `MainActivity` | Watch finder screen. On the phone, the setup and permissions screen |
+| `ProximityView` | Watch proximity shape, status text, idle button |
+| `FindingActivity`, `LookingView` | Phone finder screen |
+| `PhoneMessageService`, `FindingService`, `FindingSession` | Phone side: starting from the watch, the background service, the session |
+| `RangingRunner`, `UwbParams` | UWB session setup |
+| `FindTileService` | Watch tile |
+| `PinchGesture` | Double pinch, through the watch's `wear-sdk` system library |
+| `Palette`, `Ui`, `Haptics`, `Spring`, `Trend` | Colors, type, vibration, animation, closer/further detection |
+
+## Range
+
+Untested beyond about 1 m. With a clear line of sight, phone UWB usually reaches about 10–30 m indoors.
+Walls, pockets and bodies cut that down. The watch-to-phone start message also needs the normal
+Bluetooth or Wi-Fi link between the two. The watch shape reaches its smallest size at 10 m.
+
+## License
+
+[MIT](LICENSE)

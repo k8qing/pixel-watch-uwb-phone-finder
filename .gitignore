@@ -1,0 +1,20 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+captures/
+*.apk
+*.aab
+
+# Machine-specific
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys (never commit)
+*.jks
+*.keystore
+
+# Personal Claude Code settings (auto-sync hook)
+.claude/settings.local.json

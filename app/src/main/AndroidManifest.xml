@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 16+ generic ranging permission (Nearby devices group). -->
+    <uses-permission android:name="android.permission.RANGING" />
+    <!-- Older UWB-specific permission; also the prerequisite for the connectedDevice FGS type. -->
+    <uses-permission android:name="android.permission.UWB_RANGING" />
+
+    <!-- Phone: run the search in the background (locked phone) and show the finder when in use. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Watch: haptic ticks while getting closer. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <uses-feature android:name="android.hardware.uwb" android:required="false" />
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="UWB Find"
+        android:theme="@style/AppTheme">
+
+        <!-- Watch system library with the double-pinch API (GestureInputManager). Optional so
+             the same APK still installs on the phone. -->
+        <uses-library
+            android:name="wear-sdk"
+            android:required="false" />
+
+        <!-- Lets the watch build run without a separate companion app (it's the same APK). -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="true" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Phone: shows an active search (opened when the phone is in use, or manually). -->
+        <activity
+            android:name=".FindingActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true" />
+
+        <!-- Phone: runs the search with no screen open. -->
+        <service
+            android:name=".FindingService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Watch: static "Find phone" tile; tapping it opens the app and starts a search. -->
+        <service
+            android:name=".FindTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Find phone"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/tile_preview" />
+        </service>
+
+        <!-- Woken by Play Services when the watch sends /uwb/start or /uwb/stop. -->
+        <service
+            android:name=".PhoneMessageService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/uwb" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
