@@ -34,7 +34,7 @@ Colors follow the watch's theme. These screenshots use a sand-colored watch face
 
 ## Requirements
 
-| | |
+| Device | What you need |
 |---|---|
 | Phone | A Pixel with UWB: 6 Pro, 7 Pro, 8 Pro, 9 Pro / Pro XL / Pro Fold, 10 Pro / Pro XL / Pro Fold, 11 Pro / Pro Fold |
 | Watch | A Pixel Watch with UWB: Pixel Watch 3, 4 or 5 |
@@ -43,6 +43,19 @@ Colors follow the watch's theme. These screenshots use a sand-colored watch face
 
 Tested on **Pixel Watch 4 + Pixel 8 Pro**. Other combinations should work, but nobody has tried them yet.
 Double pinch needs Wear OS 7. Base Pixel phones, "a" models and Pixel Watch 1/2 have no UWB.
+
+## Install from a release
+
+Each [release](../../releases) has a ready-made `uwb-find-<version>.apk`. Install that same file on
+both devices, so the phone and the watch copies are signed with the same key:
+
+```powershell
+adb -s <phone> install -r uwb-find-<version>.apk
+adb -s <watch> install -r uwb-find-<version>.apk
+```
+
+Then follow step 4 below. If you installed a build from somewhere else before, uninstall it first
+on both devices, because Android won't update an app signed with a different key.
 
 ## Build and install
 
