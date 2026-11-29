@@ -72,7 +72,7 @@ try {
         git add -A
         $msgFile = Join-Path $gitDir 'SYNC_MSG'
         # UTF-8 without a byte-order mark (PowerShell 5.1's -Encoding utf8 adds one, which ends up in the subject).
-        [IO.File]::WriteAllText($msgFile, "$Message`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`n", (New-Object Text.UTF8Encoding $false))
+        [IO.File]::WriteAllText($msgFile, "$Message`n", (New-Object Text.UTF8Encoding $false))
         git commit --quiet -F $msgFile
         Remove-Item $msgFile -ErrorAction SilentlyContinue
         Write-Host "sync: committed `"$Message`""
