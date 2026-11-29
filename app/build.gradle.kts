@@ -11,8 +11,8 @@ android {
         applicationId = "dev.uwbsearch.uwbtest"
         minSdk = 36 // android.ranging (RangingManager) arrived in API 36
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.1"
     }
 
     compileOptions {
