@@ -5,6 +5,24 @@ Tap **Find phone** on the watch (or its tile, or double pinch). The phone wakes 
 even when locked, and the two start measuring the distance between them. On the watch, a Material 3 Expressive
 shape grows to fill the screen as you get closer, with haptic ticks that speed up as you go.
 
+<p align="center">
+  <img src="docs/screenshots/watch-idle.png" width="180" alt="Watch, ready: Find phone">
+  <img src="docs/screenshots/watch-moving-away.png" width="180" alt="Watch, 8 m: moving away">
+  <img src="docs/screenshots/watch-nearby.png" width="180" alt="Watch, 3.5 m: phone nearby">
+  <img src="docs/screenshots/watch-getting-closer.png" width="180" alt="Watch, 1.2 m: getting closer">
+  <img src="docs/screenshots/watch-right-here.png" width="180" alt="Watch, 0.2 m: right here">
+</p>
+<p align="center"><sub>Watch: ready → moving away (8 m) → nearby (3.5 m) → getting closer (1.2 m) → right here (0.2 m)</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-finder.png" width="240" alt="Phone finder screen during a search">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/phone-setup.png" width="240" alt="Phone setup screen with permissions">
+</p>
+<p align="center"><sub>Phone: the finder opens by itself when the search starts · one-time setup</sub></p>
+
+Colors follow the watch's theme. These screenshots use a sand-colored watch face.
+
 - **Watch:** an animated proximity shape (clover → cookie → full circle "Right here"), green when you're getting closer
   and coral when you're moving away. Haptic ticks while you close in, and a thud when you arrive.
 - **Phone:** starts from the watch with no taps, including when locked. If the screen is locked, it runs as a quiet
