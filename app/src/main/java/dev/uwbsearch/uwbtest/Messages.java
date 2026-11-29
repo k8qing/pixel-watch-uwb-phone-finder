@@ -11,6 +11,8 @@ final class Messages {
     static final String PATH_START = "/uwb/start"; // watch -> phone, payload = UwbParams
     static final String PATH_STOP = "/uwb/stop";   // either direction
     static final String PATH_THEME = "/uwb/theme"; // watch -> phone, payload = 4-byte theme color
+    /** Watch -> phone: [1] ring, [0] stop ringing. Phone -> watch: [0] when it stopped by itself. */
+    static final String PATH_RING = "/uwb/ring";
 
     static byte[] intBytes(int v) {
         return new byte[]{(byte) (v >>> 24), (byte) (v >>> 16), (byte) (v >>> 8), (byte) v};

@@ -115,6 +115,14 @@ final class Palette {
         return dark ? 0xFF1E2025 : 0xFFECEEF4;
     }
 
+    static int surfaceContainerHighest(boolean dark) {
+        return dark ? 0xFF33353A : 0xFFE1E2E8;
+    }
+
+    static int outline(boolean dark) {
+        return dark ? 0xFF8E9099 : 0xFF74777F;
+    }
+
     static int onSurface(boolean dark) {
         return dark ? 0xFFE2E2E9 : 0xFF191C20;
     }

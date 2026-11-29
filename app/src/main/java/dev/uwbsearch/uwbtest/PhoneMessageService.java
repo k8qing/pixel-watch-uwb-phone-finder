@@ -22,6 +22,7 @@ public class PhoneMessageService extends WearableListenerService {
         if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)) return; // phone only
         String path = event.getPath();
         Log.i(RangingRunner.TAG, "message " + path + " from " + event.getSourceNodeId());
+        Ringer.restoreAlarmVolume(this); // heals the alarm volume if the app was killed mid-ring
 
         if (Messages.PATH_START.equals(path)) {
             UwbParams p = UwbParams.fromBytes(event.getData());
@@ -54,6 +55,10 @@ public class PhoneMessageService extends WearableListenerService {
                 startActivity(new Intent(this, FindingActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
             }
+        } else if (Messages.PATH_RING.equals(path)) {
+            byte[] d = event.getData();
+            if (d != null && d.length == 1 && d[0] == 1) Ringer.start(this);
+            else Ringer.stop(this, false);
         } else if (Messages.PATH_THEME.equals(path)) {
             int s = Messages.bytesInt(event.getData());
             if (s != 0) Palette.rememberSeed(this, s); // watch theme changed

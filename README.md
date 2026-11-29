@@ -21,12 +21,22 @@ shape grows to fill the screen as you get closer, with haptic ticks that speed u
 </p>
 <p align="center"><sub>Phone: the finder opens by itself when the search starts · one-time setup</sub></p>
 
+<p align="center">
+  <img src="docs/screenshots/watch-ringing.png" width="180" alt="Watch: bell button lit while the phone rings">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/phone-ring-card.png" width="360" alt="Phone: Ring settings with volume slider and Vibrate switch">
+</p>
+<p align="center"><sub>Ring: the bell on the watch rings the phone · the volume and vibration are set on the phone</sub></p>
+
 Colors follow the watch's theme. These screenshots use a sand-colored watch face.
 
 - **Watch:** an animated proximity shape (clover → cookie → full circle "Right here"), green when you're getting closer
   and coral when you're moving away. Haptic ticks while you close in, and a thud when you arrive.
 - **Phone:** starts from the watch with no taps, including when locked. If the screen is locked, it runs as a quiet
   background service. If the phone is in use, it opens an animated "looking" screen with a **Found it** button.
+- **Ring the phone:** tap the bell next to Stop on the watch and the phone rings and vibrates, even on
+  silent. Set the volume and turn vibration on or off on the phone. Ringing stops when you tap the bell
+  again, press Found it or Stop, or after a minute.
 - **Tile:** a static "Find phone" tile that does nothing until you tap it.
 - **Double pinch** (Wear OS 7 one-handed gesture) starts and stops a search.
 - **Colors follow your watch theme.** The watch sends its theme color to the phone, so both screens match.
@@ -100,6 +110,8 @@ watch: distance → ProximityView + haptics          /uwb/stop ends it on either
 | `PhoneMessageService`, `FindingService`, `FindingSession` | Phone side: starting from the watch, the background service, the session |
 | `RangingRunner`, `UwbParams` | UWB session setup |
 | `FindTileService` | Watch tile |
+| `RingButton`, `Ringer` | Watch bell button. Phone ringing on the alarm channel, at the chosen volume and with vibration |
+| `ExpressiveSlider`, `ExpressiveSwitch` | Hand-drawn M3 Expressive slider and switch for the phone's Ring card |
 | `PinchGesture` | Double pinch, through the watch's `wear-sdk` system library |
 | `Palette`, `Ui`, `Haptics`, `Spring`, `Trend` | Colors, type, vibration, animation, closer/further detection |
 

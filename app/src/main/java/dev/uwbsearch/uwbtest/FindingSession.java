@@ -66,12 +66,16 @@ final class FindingSession {
         runner = null;
         sessionId = 0;
         requested = null;
-        if (app != null) FindingService.stop(app);
+        if (app != null) {
+            Ringer.stop(app, false); // Found it / Stop ends the ringing too
+            FindingService.stop(app);
+        }
         if (wasActive && ui != null) ui.onEnded("Search ended");
     }
 
     /** "Found it" on the phone: tell the watch, then stop. */
     static void stopAndNotifyWatch(Context ctx) {
+        app = ctx.getApplicationContext();
         Messages.sendToAll(ctx, Messages.PATH_STOP, new byte[0], Messages.IGNORE);
         stop();
     }

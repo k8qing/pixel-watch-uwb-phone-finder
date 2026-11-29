@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     private RangingRunner runner;
     private ProximityView proximity;
     private TextView findButton;
+    private RingButton ringButton;
+    private LinearLayout controls; // Stop + Ring, shown only during a search
     private Haptics haptics;
     private PinchGesture pinch; // null when the watch has no double pinch
     private static final String HINT_START = "find_start", HINT_STOP = "find_stop";
@@ -126,8 +128,18 @@ public class MainActivity extends Activity {
                 finish(); // so Back from the finder doesn't bounce straight back into it
                 return;
             }
+            Ringer.setListener(ringing -> runOnUiThread(this::updateRingTry));
             refreshSetup();
         }
+    }
+
+    @Override
+    protected void onStop() {
+        if (!isWatch) {
+            Ringer.setListener(null);
+            if (Ringer.isPreview()) Ringer.stop(this, false); // leaving the screen ends the sample
+        }
+        super.onStop();
     }
 
     @Override
@@ -219,6 +231,10 @@ public class MainActivity extends Activity {
     }
 
     private void onWatchMessage(MessageEvent e) {
+        if (Messages.PATH_RING.equals(e.getPath())) { // phone stopped ringing by itself
+            runOnUiThread(() -> ringButton.setOn(false));
+            return;
+        }
         if (Messages.PATH_STOP.equals(e.getPath()) && runner.isRunning()) {
             stopFinding(false);
             proximity.flashStatus("Found it on the phone", 3500);
@@ -251,16 +267,25 @@ public class MainActivity extends Activity {
         }
     };
 
-    /** The Stop pill only exists during a search; when idle the shape itself is the button. */
+    /** Stop + Ring only exist during a search; when idle the shape itself is the button. */
     private void setFindButton(boolean finding) {
         if (finding) {
-            if (findButton.getVisibility() != View.VISIBLE) {
-                findButton.setVisibility(View.VISIBLE);
+            if (controls.getVisibility() != View.VISIBLE) {
+                controls.setVisibility(View.VISIBLE);
                 Ui.enter(findButton, 0);
+                Ui.enter(ringButton, 1);
             }
-        } else if (findButton.getVisibility() == View.VISIBLE) {
-            findButton.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setStartDelay(0).setDuration(180)
-                    .withEndAction(() -> findButton.setVisibility(View.GONE)).start();
+        } else {
+            ringButton.setOn(false);
+            if (controls.getVisibility() == View.VISIBLE) {
+                controls.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setStartDelay(0).setDuration(180)
+                        .withEndAction(() -> {
+                            controls.setVisibility(View.GONE);
+                            controls.setAlpha(1f);
+                            controls.setScaleX(1f);
+                            controls.setScaleY(1f);
+                        }).start();
+            }
         }
     }
 
@@ -278,12 +303,47 @@ public class MainActivity extends Activity {
         findButton.setTextSize(14);
         findButton.setMinHeight(Ui.dp(this, 40));
         findButton.setPadding(Ui.dp(this, 20), Ui.dp(this, 9), Ui.dp(this, 20), Ui.dp(this, 9));
-        findButton.setVisibility(View.GONE);
+        findButton.setPadding(Ui.dp(this, 18), Ui.dp(this, 9), Ui.dp(this, 18), Ui.dp(this, 9));
+
+        ringButton = new RingButton(this);
+        // On = deep theme-tinted fill with a theme-colored bell, so it stands out both on black and
+        // on the theme-colored shape behind it (a theme-filled button would vanish into the shape).
+        ringButton.setColors(Palette.surfaceContainer(true), Palette.onSurface(true),
+                Palette.onAccent(true), Palette.neutral(true));
+        ringButton.setOnClickListener(v -> toggleRing());
+
+        // Bottom row during a search: [ Stop ] (bell)
+        controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        controls.addView(findButton);
+        int bell = Ui.dp(this, 40);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(bell, bell);
+        blp.leftMargin = Ui.dp(this, 6);
+        controls.addView(ringButton, blp);
+        controls.setVisibility(View.GONE);
         FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         bottom.bottomMargin = Ui.dp(this, 14);
-        root.addView(findButton, bottom);
+        root.addView(controls, bottom);
 
         setContentView(root);
+    }
+
+    /** Bell: make the phone ring (sound at its set volume + vibration), tap again to stop. */
+    private void toggleRing() {
+        if (!runner.isRunning()) return;
+        boolean ring = !ringButton.isOn();
+        ringButton.setOn(ring);
+        ringButton.performHapticFeedback(ring ? android.view.HapticFeedbackConstants.TOGGLE_ON
+                : android.view.HapticFeedbackConstants.TOGGLE_OFF);
+        Messages.sendToAll(this, Messages.PATH_RING, new byte[]{(byte) (ring ? 1 : 0)},
+                new Messages.SendResult() {
+                    @Override public void onSent(int nodes) { }
+                    @Override public void onError(String error) {
+                        Log.w(RangingRunner.TAG, "ring send failed: " + error);
+                        ringButton.setOn(false);
+                        proximity.flashStatus("Can't reach phone", 2500);
+                    }
+                });
     }
 
     // ======================= phone =======================
@@ -310,7 +370,106 @@ public class MainActivity extends Activity {
                 15, 500, Palette.onSurfaceVariant(dark));
         footer.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), 0);
         setupList.addView(footer);
-        Ui.enter(footer, i);
+        Ui.enter(footer, i++);
+
+        addRingCard(i);
+    }
+
+    // ---- Ring card: volume slider + vibrate switch + "Try it" ----
+
+    private TextView ringTry, ringBody, ringVolumeValue;
+
+    private void addRingCard(int index) {
+        int accent = Palette.accent(Trend.State.NONE, dark);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 18);
+        card.setPadding(pad, pad, pad, Ui.dp(this, 10));
+        card.setBackground(Ui.rounded(Palette.surfaceContainer(dark), Ui.dp(this, 28)));
+
+        // header: title + description, "Try it" on the right
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.text(this, "Ring", 18, 700, Palette.onSurface(dark)));
+        ringBody = Ui.text(this, "", 14, 400, Palette.onSurfaceVariant(dark));
+        ringBody.setPadding(0, Ui.dp(this, 4), 0, 0);
+        texts.addView(ringBody);
+        head.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+        ringTry = Ui.pill(this, "Try it", Palette.surfaceContainerHighest(dark), Palette.onSurface(dark), () -> {
+            if (Ringer.isPreview()) Ringer.stop(this, false);
+            else Ringer.preview(this);
+        });
+        ringTry.setTextSize(15);
+        ringTry.setMinHeight(Ui.dp(this, 44));
+        ringTry.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 20), Ui.dp(this, 10));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.leftMargin = Ui.dp(this, 12);
+        head.addView(ringTry, tlp);
+        card.addView(head);
+
+        // volume label row
+        LinearLayout labels = new LinearLayout(this);
+        labels.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 2));
+        labels.addView(Ui.text(this, "Volume", 14, 600, Palette.onSurfaceVariant(dark)),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        ringVolumeValue = Ui.text(this, "", 14, 600, Palette.onSurface(dark));
+        labels.addView(ringVolumeValue);
+        card.addView(labels);
+
+        ExpressiveSlider slider = new ExpressiveSlider(this, accent, Palette.surfaceContainerHighest(dark));
+        slider.setValue(Ringer.volume(this));
+        slider.setOnChange((v, done) -> {
+            Ringer.setVolume(this, v);
+            updateRingTexts();
+        });
+        card.addView(slider, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
+
+        // vibrate row
+        LinearLayout vib = new LinearLayout(this);
+        vib.setGravity(Gravity.CENTER_VERTICAL);
+        vib.setPadding(0, Ui.dp(this, 6), 0, 0);
+        vib.addView(Ui.text(this, "Vibrate", 16, 600, Palette.onSurface(dark)),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        ExpressiveSwitch sw = new ExpressiveSwitch(this, accent, Palette.onAccent(dark),
+                Palette.surfaceContainerHighest(dark), Palette.outline(dark));
+        sw.setContentDescription("Vibrate");
+        sw.setChecked(Ringer.vibrate(this));
+        sw.setOnToggle(on -> {
+            Ringer.setVibrate(this, on);
+            updateRingTexts();
+        });
+        vib.addView(sw);
+        vib.setOnClickListener(v -> sw.toggle());
+        card.addView(vib);
+
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        clp.topMargin = Ui.dp(this, 20);
+        clp.bottomMargin = Ui.dp(this, 12);
+        setupList.addView(card, clp);
+        Ui.enter(card, index);
+        updateRingTexts();
+        updateRingTry();
+    }
+
+    private void updateRingTexts() {
+        if (ringBody == null) return;
+        int v = Ringer.volume(this);
+        boolean vibe = Ringer.vibrate(this);
+        ringVolumeValue.setText(v == 0 ? "Off" : v + "%");
+        ringBody.setText(v == 0 && !vibe
+                ? "Turn on sound or vibration so this phone can ring."
+                : "Tap the bell on your watch during a search. Rings even on silent.");
+    }
+
+    private void updateRingTry() {
+        if (ringTry == null) return;
+        boolean playing = Ringer.isPreview();
+        ringTry.setText(playing ? "Stop" : "Try it");
+        Ui.setPillColors(ringTry,
+                playing ? Palette.accent(Trend.State.NONE, dark) : Palette.surfaceContainerHighest(dark),
+                playing ? Palette.onAccent(dark) : Palette.onSurface(dark));
     }
 
     private void addSetupCard(String title, String body, boolean ok, Runnable fix, int index) {
