@@ -10,6 +10,16 @@ import com.google.android.gms.wearable.Wearable;
 final class Messages {
     static final String PATH_START = "/uwb/start"; // watch -> phone, payload = UwbParams
     static final String PATH_STOP = "/uwb/stop";   // either direction
+    static final String PATH_THEME = "/uwb/theme"; // watch -> phone, payload = 4-byte theme color
+
+    static byte[] intBytes(int v) {
+        return new byte[]{(byte) (v >>> 24), (byte) (v >>> 16), (byte) (v >>> 8), (byte) v};
+    }
+
+    static int bytesInt(byte[] b) {
+        if (b == null || b.length != 4) return 0;
+        return ((b[0] & 0xFF) << 24) | ((b[1] & 0xFF) << 16) | ((b[2] & 0xFF) << 8) | (b[3] & 0xFF);
+    }
 
     /** Local broadcast (same package only) telling the phone's Finding screen to close. */
     static final String ACTION_STOP_FINDING = "dev.uwbsearch.uwbtest.STOP_FINDING";

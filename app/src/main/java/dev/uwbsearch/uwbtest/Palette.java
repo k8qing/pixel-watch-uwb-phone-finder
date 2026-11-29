@@ -43,6 +43,30 @@ final class Palette {
         return seed;
     }
 
+    private static final String PREFS = "palette", KEY_SEED = "watch_seed", KEY_SENT = "sent_seed";
+
+    /** Phone: remembers the watch's theme color so every phone screen uses it, search or not. */
+    static void rememberSeed(Context c, int s) {
+        setSeed(s);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SEED, s).apply();
+    }
+
+    /** Phone: loads the watch's theme color saved by the last start or theme message. */
+    static void loadRememberedSeed(Context c) {
+        setSeed(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SEED, seed));
+    }
+
+    /** Watch: sends its theme color to the phone when it differs from what the phone last got. */
+    static void sendSeedIfChanged(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        int s = seed;
+        if (s == 0 || (p.contains(KEY_SENT) && p.getInt(KEY_SENT, 0) == s)) return;
+        Messages.sendToAll(c, Messages.PATH_THEME, Messages.intBytes(s), new Messages.SendResult() {
+            @Override public void onSent(int nodes) { p.edit().putInt(KEY_SENT, s).apply(); }
+            @Override public void onError(String error) { Messages.IGNORE.onError(error); }
+        });
+    }
+
     /** The device's own dynamic primary color (dark-theme tone), or 0 if unavailable. */
     static int systemSeed(Context c) {
         try {

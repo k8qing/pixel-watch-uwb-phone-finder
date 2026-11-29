@@ -30,7 +30,7 @@ public class PhoneMessageService extends WearableListenerService {
                 return;
             }
             FindingSession.setRequested(p);
-            Palette.setSeed(p.themeSeed); // phone finder uses the watch's color theme
+            if (p.themeSeed != 0) Palette.rememberSeed(this, p.themeSeed); // phone uses the watch's color theme
 
             boolean service = false;
             try {
@@ -54,6 +54,9 @@ public class PhoneMessageService extends WearableListenerService {
                 startActivity(new Intent(this, FindingActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
             }
+        } else if (Messages.PATH_THEME.equals(path)) {
+            int s = Messages.bytesInt(event.getData());
+            if (s != 0) Palette.rememberSeed(this, s); // watch theme changed
         } else if (Messages.PATH_STOP.equals(path)) {
             sendBroadcast(new Intent(Messages.ACTION_STOP_FINDING).setPackage(getPackageName()));
             FindingSession.stop();

@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
             haptics = new Haptics(this);
             pinch = PinchGesture.create(this);
             Palette.setSeed(Palette.systemSeed(this)); // follow the watch's color theme
+            Palette.sendSeedIfChanged(this);            // ...and let the phone match it
             buildWatchUi();
             Wearable.getMessageClient(this).addListener(messageListener);
             // Heals a blank tile: if the app was force-stopped or updated, the system can keep
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
             FindTileService.requestRefresh(this);
         } else {
             dark = Palette.isDark(this);
+            Palette.loadRememberedSeed(this); // the watch's color theme
             buildPhoneUi();
         }
         requestMissingPermissions();
@@ -114,6 +116,7 @@ public class MainActivity extends Activity {
             int themeSeed = Palette.systemSeed(this);
             if (themeSeed != Palette.seed()) {
                 Palette.setSeed(themeSeed);
+                Palette.sendSeedIfChanged(this);
                 if (!runner.isRunning()) proximity.setAccent(Palette.neutral(true));
                 FindTileService.requestRefresh(this);
             }

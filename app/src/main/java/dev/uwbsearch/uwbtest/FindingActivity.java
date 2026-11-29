@@ -35,6 +35,7 @@ public class FindingActivity extends Activity implements FindingSession.Listener
         super.onCreate(savedInstanceState);
         setShowWhenLocked(true); // e.g. opened from the notification on the lock screen
         dark = Palette.isDark(this);
+        Palette.loadRememberedSeed(this); // the watch's color theme
         buildUi();
         registerReceiver(stopReceiver, new IntentFilter(Messages.ACTION_STOP_FINDING),
                 Context.RECEIVER_NOT_EXPORTED);

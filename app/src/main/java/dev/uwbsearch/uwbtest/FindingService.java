@@ -38,6 +38,7 @@ public class FindingService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        Palette.loadRememberedSeed(this); // notification color = the watch's color theme
         startForeground(NOTIFICATION_ID, buildNotification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         running = true;
