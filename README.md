@@ -111,9 +111,11 @@ watch: distance → ProximityView + haptics          /uwb/stop ends it on either
 | `RangingRunner`, `UwbParams` | UWB session setup |
 | `FindTileService` | Watch tile |
 | `RingButton`, `Ringer` | Watch bell button. Phone ringing on the alarm channel, at the chosen volume and with vibration |
-| `ExpressiveSlider`, `ExpressiveSwitch` | Hand-drawn M3 Expressive slider and switch for the phone's Ring card |
+| `ExpressiveSlider`, `ExpressiveSwitch`, `CheckBadge` | Hand-drawn M3 Expressive slider, switch and permission check badge |
 | `PinchGesture` | Double pinch, through the watch's `wear-sdk` system library |
-| `Palette`, `Ui`, `Haptics`, `Spring`, `Trend` | Colors, type, vibration, animation, closer/further detection |
+| `Palette` | Tonal color roles generated from the watch theme color (CIE Lab/LCh) |
+| `Motion`, `Spring`, `ColorFade` | Shared spring tokens, spring physics and smooth color fades |
+| `Ui`, `Haptics`, `Trend` | Type and buttons, vibration, closer/further detection |
 
 ## Range
 

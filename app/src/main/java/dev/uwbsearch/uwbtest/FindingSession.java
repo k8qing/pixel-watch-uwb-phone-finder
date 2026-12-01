@@ -106,7 +106,7 @@ final class FindingSession {
 
         @Override public void onResult(RangingData d) {
             if (d.getDistance() == null) return;
-            double m = Math.max(0, d.getDistance().getMeasurement()); // can dip below 0 up close
+            double m = trend.filter(Math.max(0, d.getDistance().getMeasurement())); // median of 3
             lastDistance = m;
             Trend.State t = trend.update(m, SystemClock.elapsedRealtime());
             status("Watch found");

@@ -8,52 +8,96 @@ import android.os.SystemClock;
 import android.view.View;
 
 /**
- * Phone "looking for your watch" visual, Material 3 Expressive style: a rotating scalloped
- * "cookie" shape whose lobes breathe on a spring, a softer counter-rotating clover behind it,
- * and radar-like ripples. The distance sits in the middle. Accent color follows the trend.
+ * Phone visual, matching the watch: a scalloped "cookie" in the theme's container color with a
+ * thin bright rim and the distance in the middle. Calm by design: the shape is still, one slow
+ * radar ring shows only while waiting for the first reading, colors fade between closer
+ * (green) / further (coral), and the view stops drawing once everything has settled.
+ * In static mode (setup screen hero) it's just the shape and its ring, no text.
  */
 public class LookingView extends View {
 
     private final boolean dark;
-    private final Spring scale = new Spring(0.3f, 170f, 0.40f);
-    private final Spring lobes = new Spring(0.10f, 40f, 0.30f);
-    private float time, rot;
-    private long lastFrame;
-    private int color, targetColor;
-    private boolean searching = true;
-    private String number = "", unit = "";
+    private boolean isStatic;
+    private final Spring scale = new Spring(0.85f, Motion.SPATIAL_DEFAULT);
+    private final Spring alpha = new Spring(0f, Motion.EFFECTS_SLOW);
+    private final Spring display = new Spring(0f, Motion.TRACK);
+    private final Spring numA = new Spring(0f, Motion.EFFECTS);
+    private final Spring dotsA = new Spring(1f, Motion.EFFECTS);
+    private final Spring rippleA = new Spring(1f, Motion.EFFECTS_SLOW);
+    private final Spring[] springs = {scale, alpha, display, numA, dotsA, rippleA};
+    private final ColorFade fillColor, onColor, accentColor;
+    private Trend.State state = Trend.State.NONE;
+    private boolean hasDistance, shownInteger;
+    private double shownValue = Double.NaN;
+    private String shownText = "";
+    private long lastFrame, rippleStart = SystemClock.uptimeMillis();
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint unitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final float dp;
 
     public LookingView(Context c, boolean dark) {
         super(c);
         this.dark = dark;
-        color = targetColor = Palette.accent(Trend.State.NONE, dark);
+        dp = c.getResources().getDisplayMetrics().density;
         ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeCap(Paint.Cap.ROUND);
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(1.5f * dp);
         Ui.font(numberPaint, Ui.W_DISPLAY);
+        numberPaint.setFontFeatureSettings("'tnum'");
         Ui.font(unitPaint, Ui.W_LABEL);
+        fillColor = new ColorFade(Palette.container(state, dark), Motion.EFFECTS_SLOW);
+        onColor = new ColorFade(Palette.onContainer(state, dark), Motion.EFFECTS_SLOW);
+        accentColor = new ColorFade(Palette.accent(state, dark), Motion.EFFECTS_SLOW);
         scale.target = 1f;
+        alpha.target = 1f;
     }
 
-    void setAccent(int c) {
-        if (c != targetColor) pop(1.4f);
-        targetColor = c;
+    /** Setup-screen hero: no text, no ripple; still once it has entered. */
+    void setStatic(boolean s) {
+        isStatic = s;
+        rippleA.target = 0f;
+        rippleA.snap();
+        dotsA.target = 0f;
+        dotsA.snap();
+        invalidate();
     }
 
-    void setDistance(String number, String unit) {
-        if (searching && !number.isEmpty()) pop(2.0f);
-        searching = number.isEmpty();
-        this.number = number;
-        this.unit = unit;
+    void setState(Trend.State s) {
+        state = s;
+        fillColor.set(Palette.container(s, dark));
+        onColor.set(Palette.onContainer(s, dark));
+        accentColor.set(Palette.accent(s, dark));
+        invalidate();
     }
 
-    void pop(float strength) {
-        scale.velocity += strength;
+    /** Live distance in meters. */
+    void setDistance(double m) {
+        if (!hasDistance) {
+            hasDistance = true;
+            display.value = display.target = (float) m;
+            display.velocity = 0f;
+            shownValue = Double.NaN;
+            numA.target = 1f;
+            dotsA.target = 0f;
+            rippleA.target = 0f;
+        }
+        display.target = (float) m;
+        invalidate();
+    }
+
+    /** Back to "waiting": no number, the radar ring returns. */
+    void clearDistance() {
+        hasDistance = false;
+        numA.target = 0f;
+        dotsA.target = isStatic ? 0f : 1f;
+        rippleA.target = isStatic ? 0f : 1f;
+        rippleStart = SystemClock.uptimeMillis();
+        setState(Trend.State.NONE);
     }
 
     @Override
@@ -61,61 +105,96 @@ public class LookingView extends View {
         long now = SystemClock.uptimeMillis();
         float dt = lastFrame == 0 ? 1f / 60f : Math.min((now - lastFrame) / 1000f, 0.05f);
         lastFrame = now;
-        time += dt;
-        rot += dt * (searching ? 0.9f : 0.35f);
-        // Lobes swell and relax; the spring makes each swell overshoot a little.
-        lobes.target = searching ? 0.11f + 0.05f * (float) Math.sin(time * 2.2f)
-                : 0.06f + 0.025f * (float) Math.sin(time * 1.4f);
-        lobes.step(dt);
-        scale.step(dt);
-        color = Palette.lerp(color, targetColor, 1f - (float) Math.exp(-dt * 6f));
+        for (Spring s : springs) s.step(dt);
+        fillColor.step(dt);
+        onColor.step(dt);
+        accentColor.step(dt);
 
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
         float base = Math.min(w, h) * 0.27f;
         float r = base * Math.max(0.05f, scale.value);
+        float a = Math.max(0f, Math.min(1f, alpha.value));
+        int accent = accentColor.current(), on = onColor.current();
 
-        // Ripples
-        for (int k = 0; k < 3; k++) {
-            float phase = ((time / 2.6f) + k / 3f) % 1f;
-            ring.setColor(Palette.withAlpha(color, 0.34f * (1f - phase)));
-            ring.setStrokeWidth(base * 0.045f * (1f - 0.5f * phase));
-            canvas.drawCircle(cx, cy, base * (1.08f + phase * 0.75f), ring);
+        boolean rippleAlive = false;
+        if (rippleA.value > 0.01f && Motion.on()) {
+            float t = ((now - rippleStart) / 2400f) % 1f;
+            float e = 1f - (1f - t) * (1f - t);
+            ring.setStrokeWidth(1.5f * dp);
+            ring.setColor(Palette.withAlpha(accent, 0.28f * (1f - t) * rippleA.value * a));
+            canvas.drawCircle(cx, cy, r * (1.06f + 0.5f * e), ring);
+            rippleAlive = true;
+        }
+        if (isStatic) { // a quiet ring, like the watch's idle screen and the app icon
+            ring.setStrokeWidth(2f * dp);
+            ring.setColor(Palette.withAlpha(accent, 0.35f * a));
+            canvas.drawCircle(cx, cy, r * 1.24f, ring);
         }
 
-        // Soft clover behind, counter-rotating
-        fill.setColor(Palette.withAlpha(color, dark ? 0.28f : 0.22f));
-        shape(canvas, cx, cy, r * 1.10f, 4, 0.09f, -rot * 0.6f);
-        // Main cookie
-        fill.setColor(color);
-        shape(canvas, cx, cy, r, 9, lobes.value * 0.55f, rot);
+        buildShape(cx, cy, r, 9, 0.06f);
+        fill.setColor(Palette.withAlpha(fillColor.current(), a));
+        canvas.drawPath(path, fill);
+        rim.setColor(Palette.withAlpha(accent, (state == Trend.State.NONE ? 0.55f : 0.9f) * a));
+        canvas.save();
+        canvas.clipPath(path);
+        canvas.drawPath(path, rim); // inner half only = inset hairline
+        canvas.restore();
 
-        // Distance in the middle
-        int on = Palette.onAccent(dark);
-        String num = number.isEmpty() ? "···" : number;
-        numberPaint.setTextSize(r * 0.62f);
-        unitPaint.setTextSize(r * 0.26f);
-        numberPaint.setColor(on);
-        unitPaint.setColor(on);
-        float nw = numberPaint.measureText(num), uw = number.isEmpty() ? 0 : unitPaint.measureText(unit);
-        float gap = number.isEmpty() ? 0 : r * 0.04f, total = nw + gap + uw;
-        float baseline = cy + numberPaint.getTextSize() * 0.36f;
-        canvas.drawText(num, cx - total / 2f, baseline, numberPaint);
-        if (!number.isEmpty()) canvas.drawText(unit, cx - total / 2f + nw + gap, baseline, unitPaint);
+        if (dotsA.value > 0.01f) {
+            numberPaint.setTextSize(r * 0.5f);
+            numberPaint.setColor(Palette.withAlpha(on, dotsA.value * a));
+            float nw = numberPaint.measureText("···");
+            canvas.drawText("···", cx - nw / 2f, cy + numberPaint.getTextSize() * 0.2f, numberPaint);
+        }
+        if (numA.value > 0.01f) {
+            updateShownText();
+            numberPaint.setTextSize(r * 0.62f);
+            unitPaint.setTextSize(r * 0.25f);
+            numberPaint.setColor(Palette.withAlpha(on, numA.value * a));
+            unitPaint.setColor(Palette.withAlpha(on, numA.value * a));
+            float nw = numberPaint.measureText(shownText), uw = unitPaint.measureText("m");
+            float gap = r * 0.04f, total = nw + gap + uw;
+            float baseline = cy + numberPaint.getTextSize() * 0.36f;
+            canvas.drawText(shownText, cx - total / 2f, baseline, numberPaint);
+            canvas.drawText("m", cx - total / 2f + nw + gap, baseline, unitPaint);
+        }
 
-        postInvalidateOnAnimation();
+        boolean moving = rippleAlive || !fillColor.settled() || !onColor.settled() || !accentColor.settled();
+        for (Spring s : springs) {
+            if (!s.settled(0.0015f)) { moving = true; break; }
+        }
+        if (moving) {
+            boolean onlyRipple = rippleAlive && fillColor.settled() && onColor.settled() && accentColor.settled();
+            for (Spring s : springs) if (s != rippleA && !s.settled(0.0015f)) { onlyRipple = false; break; }
+            if (onlyRipple) postInvalidateDelayed(33); // 30 fps is plenty for one slow ring
+            else postInvalidateOnAnimation();
+        } else {
+            lastFrame = 0;
+        }
     }
 
-    /** Polar wave shape: r(θ) = R(1 + a·cos(nθ)), i.e. the scalloped Material "cookie". */
-    private void shape(Canvas canvas, float cx, float cy, float radius, int n, float amp, float phase) {
+    /** 0.1 m steps below 10 m, whole meters above, with hysteresis so digits don't flicker. */
+    private void updateShownText() {
+        double d = Math.max(0, display.value);
+        if (shownInteger && d < 9.7) shownInteger = false;
+        else if (!shownInteger && d >= 10.3) shownInteger = true;
+        double step = shownInteger ? 1.0 : 0.1;
+        if (Double.isNaN(shownValue) || Math.abs(d - shownValue) >= 0.7 * step) {
+            shownValue = Math.round(d / step) * step;
+        }
+        shownText = shownInteger ? String.format("%.0f", shownValue) : String.format("%.1f", shownValue);
+    }
+
+    /** Polar wave shape: r(θ) = R(1 + a·cos(nθ)), the scalloped Material "cookie". */
+    private void buildShape(float cx, float cy, float radius, int n, float amp) {
         path.rewind();
         int steps = 240;
         for (int i = 0; i <= steps; i++) {
             double t = 2 * Math.PI * i / steps;
-            double rr = radius * (1 + amp * Math.cos(n * (t + phase)));
+            double rr = radius * (1 + amp * Math.cos(n * t - Math.PI / 2));
             float x = cx + (float) (rr * Math.cos(t)), y = cy + (float) (rr * Math.sin(t));
             if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
         }
         path.close();
-        canvas.drawPath(path, fill);
     }
 }

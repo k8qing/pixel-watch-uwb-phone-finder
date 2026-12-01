@@ -68,7 +68,7 @@ final class Haptics {
             }
             return;
         }
-        if (meters > NEAR_M + 0.3) nearFired = false;
+        if (meters > ProximityView.NEAR_EXIT_M) nearFired = false; // same hysteresis as the visuals
         if (trend != Trend.State.CLOSER) return;
         // 0.5 m -> every ~0.4 s, 5 m -> every ~1.6 s
         long interval = (long) Math.max(380, Math.min(1600, 250 + meters * 270));

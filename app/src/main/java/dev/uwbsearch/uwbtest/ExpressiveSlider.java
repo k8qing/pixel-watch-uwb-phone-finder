@@ -10,7 +10,6 @@ import android.graphics.RectF;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.OvershootInterpolator;
 
 /**
  * Material 3 Expressive slider, drawn by hand: a thick rounded track split by a tall bar handle,
@@ -146,16 +145,19 @@ final class ExpressiveSlider extends View {
         float left = handleW / 2f, right = getWidth() - handleW / 2f;
         float f = Math.max(0f, Math.min(1f, (x - left) / (right - left)));
         int v = clamp(Math.round(f * 100));
-        if (v / 10 != value / 10 || (v == 0) != (value == 0) || (v == 100) != (value == 100)) {
+        if ((v == 0 || v == 100) && v != value) {
+            performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK); // firmer at the ends
+        } else if (v / 10 != value / 10) {
             performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK);
         }
         value = v;
         setStateDescription(value + "%");
         if (anim != null) anim.cancel();
-        if (animate) {
+        if (animate && Motion.on()) {
+            // tap-to-jump: a quick, nearly critically damped spring (never passes the value)
             anim = ValueAnimator.ofFloat(shown, v / 100f);
-            anim.setDuration(260);
-            anim.setInterpolator(new OvershootInterpolator(1.2f));
+            anim.setDuration(320);
+            anim.setInterpolator(new Ui.SpringInterpolator(new Motion.Token(800f, 0.9f, 220)));
             anim.addUpdateListener(a -> { shown = (float) a.getAnimatedValue(); invalidate(); });
             anim.start();
         } else {
