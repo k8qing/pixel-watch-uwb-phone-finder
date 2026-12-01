@@ -30,7 +30,8 @@ $range = if ($prev) { "$prev..HEAD" } else { 'HEAD' }
 if (-not $Notes) {
     $lines = git log $range --format='- %s' --no-merges
     $Notes = if ($lines) { "## Changes`n" + ($lines -join "`n") } else { '' }
-} else {
+} elseif ($Notes -notmatch '(?m)^#') {
+    # Plain lines become a bullet list; notes that bring their own '## ' sections are kept as written.
     $Notes = ($Notes -split "`n" | ForEach-Object { $t = $_.Trim(); if ($t -and $t -notmatch '^[-*]') { "- $t" } else { $t } }) -join "`n"
     $Notes = "## Changes`n$Notes"
 }
@@ -62,7 +63,11 @@ if ($LASTEXITCODE -ne 0) { throw 'sync failed - release not published.' }
 
 # 3. Tag
 git tag -a $tag -m "UWB Find $tag"
-git push origin $tag
+# git prints progress on stderr, which 'Stop' would treat as a failure; check the exit code instead.
+$ErrorActionPreference = 'Continue'
+git push origin $tag 2>&1 | Out-Host
+$ErrorActionPreference = 'Stop'
+if ($LASTEXITCODE -ne 0) { throw "pushing tag $tag failed" }
 
 # 4. GitHub release with the APK
 $outDir = 'build\release'
